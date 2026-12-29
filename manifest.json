@@ -1,0 +1,10 @@
+{
+"name": "SmartStock - Inventory Monitoring System",
+"short_name": "SmartStock",
+"description": "Smart inventory monitoring system for small businesses.",
+"start_url": "./index.html",
+"display": "standalone",
+"background_color": "#ffffff",
+"theme_color": "#245c45",
+"orientation": "portrait"
+}
