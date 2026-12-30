@@ -270,6 +270,28 @@ label {
         <button type="submit">Login</button>
         <p id="loginMessage"></p>
     </form>
+ <div id="resetPasswordScreen" style="display:none;">
+    <h3>Create New Password</h3>
+
+    <form id="resetPasswordForm">
+        <input
+            type="password"
+            id="newPassword"
+            placeholder="Enter new password"
+            required
+        >
+
+        <input
+            type="password"
+            id="confirmPassword"
+            placeholder="Confirm new password"
+            required
+        >
+
+        <button type="submit">Update Password</button>
+        <p id="resetMessage"></p>
+    </form>
+ </div> 
   </div>
 
 <header>
@@ -502,11 +524,28 @@ document.getElementById("loginForm")
     document.querySelector(".container").style.display = "block";
 
 });
-  // Check existing login session
+  // Check login and password recovery
+let recoveryMode = false;
+
+supabaseClient.auth.onAuthStateChange((event, session) => {
+
+    if (event === "PASSWORD_RECOVERY") {
+        recoveryMode = true;
+
+        document.getElementById("loginScreen").style.display = "block";
+        document.getElementById("loginForm").style.display = "none";
+        document.getElementById("resetPasswordScreen").style.display = "block";
+        document.querySelector(".container").style.display = "none";
+    }
+
+});
+
 async function checkLogin() {
 
     const { data: { session } } =
         await supabaseClient.auth.getSession();
+
+    if (recoveryMode) return;
 
     if (session) {
         document.getElementById("loginScreen").style.display = "none";
@@ -519,6 +558,51 @@ async function checkLogin() {
 
 checkLogin();
   
+  // Update recovered password
+document.getElementById("resetPasswordForm")
+.addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const newPassword =
+        document.getElementById("newPassword").value;
+
+    const confirmPassword =
+        document.getElementById("confirmPassword").value;
+
+    const message = document.getElementById("resetMessage");
+
+    if (newPassword.length < 8) {
+        message.textContent = "Password must be at least 8 characters.";
+        return;
+    }
+
+    if (newPassword !== confirmPassword) {
+        message.textContent = "Passwords do not match.";
+        return;
+    }
+
+    const { error } = await supabaseClient.auth.updateUser({
+        password: newPassword
+    });
+
+    if (error) {
+        message.textContent = error.message;
+        return;
+    }
+
+    alert("Password updated successfully!");
+
+    await supabaseClient.auth.signOut();
+
+    recoveryMode = false;
+
+    document.getElementById("resetPasswordScreen").style.display = "none";
+    document.getElementById("loginForm").style.display = "block";
+    document.getElementById("loginForm").reset();
+
+    message.textContent = "";
+});
   // SmartStock Logout
 async function logout() {
 
