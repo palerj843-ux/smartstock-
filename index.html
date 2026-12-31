@@ -70,7 +70,14 @@ footer{text-align:center;padding:18px;color:var(--muted);font-size:12px}
     <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" required>
     <button type="submit" id="loginButton">Login</button><p id="loginMessage" role="status"></p>
   </form>
-  <div id="resetPasswordScreen" style="display:none">
+
+<button type="button" id="forgotPasswordButton" class="forgot-password">
+  Forgot Password?
+</button>
+
+<p id="forgotPasswordMessage" role="status"></p>
+
+<div id="resetPasswordScreen" style="display:none">
     <h3>Create New Password</h3>
     <form id="resetPasswordForm">
       <input type="password" id="newPassword" placeholder="Enter new password (at least 8 characters)" minlength="8" required>
@@ -375,7 +382,36 @@ loginForm.addEventListener("submit", async event => {
   } catch(error) { loginMessage.textContent = error.message; }
   finally { button.disabled = false; }
 });
-resetForm.addEventListener("submit", async event => {
+const forgotPasswordButton = document.getElementById("forgotPasswordButton");
+
+forgotPasswordButton.addEventListener("click", async () => {
+const email = document.getElementById("loginEmail").value.trim();
+const message = document.getElementById("forgotPasswordMessage");
+
+if (!email) {
+message.textContent = "Please enter your registered email address first.";
+return;
+}
+
+forgotPasswordButton.disabled = true;
+message.textContent = "Sending recovery email...";
+
+try {
+const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+redirectTo: "https://palerj843-ux.github.io/smartstock-/"
+});
+
+if (error) throw error;
+
+message.textContent = "Recovery email sent! Check your inbox.";
+
+} catch (error) {
+message.textContent = error.message;
+} finally {
+forgotPasswordButton.disabled = false;
+}
+});
+  resetForm.addEventListener("submit", async event => {
   event.preventDefault();
   const password = document.getElementById("newPassword").value;
   const confirm = document.getElementById("confirmPassword").value;
