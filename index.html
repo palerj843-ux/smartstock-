@@ -436,7 +436,12 @@ if (error) throw error;
 message.textContent = "Recovery email sent! Check your inbox.";
 
 } catch (error) {
-  message.textContent = error.message;
+  message.textContent = JSON.stringify({
+    message: error.message,
+    code: error.code,
+    status: error.status,
+    name: error.name
+  });
   console.log("Signup error:", error);
   console.log("Error code:", error.code);
   console.log("Status:", error.status);
