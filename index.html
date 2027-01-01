@@ -436,10 +436,10 @@ if (error) throw error;
 message.textContent = "Recovery email sent! Check your inbox.";
 
 } catch (error) {
-  message.textContent =
-    error.message +
-    " | Error code: " + (error.code || "unknown") +
-    " | Status: " + (error.status || "unknown");
+  message.textContent = error.message;
+  console.log("Signup error:", error);
+  console.log("Error code:", error.code);
+  console.log("Status:", error.status);
 }
 
   finally {
