@@ -436,8 +436,13 @@ if (error) throw error;
 message.textContent = "Recovery email sent! Check your inbox.";
 
 } catch (error) {
-message.textContent = error.message;
-} finally {
+  message.textContent =
+    error.message +
+    " | Error code: " + (error.code || "unknown") +
+    " | Status: " + (error.status || "unknown");
+}
+
+  finally {
 forgotPasswordButton.disabled = false;
 }
 });
