@@ -76,7 +76,32 @@ footer{text-align:center;padding:18px;color:var(--muted);font-size:12px}
 </button>
 
 <p id="forgotPasswordMessage" role="status"></p>
+<div id="signupSection">
+  <h3>Create a SmartStock Account</h3>
 
+  <form id="signupForm">
+    <input
+      type="email"
+      id="signupEmail"
+      placeholder="Email address"
+      required
+    >
+
+    <input
+      type="password"
+      id="signupPassword"
+      placeholder="Create password (at least 8 characters)"
+      minlength="8"
+      required
+    >
+
+    <button type="submit" id="signupButton">
+      Sign Up
+    </button>
+
+    <p id="signupMessage" role="status"></p>
+  </form>
+</div>
 <div id="resetPasswordScreen" style="display:none">
     <h3>Create New Password</h3>
     <form id="resetPasswordForm">
@@ -294,7 +319,12 @@ document.getElementById("productForm").addEventListener("submit", async function
     const query = supabaseClient.from("products");
     const result = editingId !== null
       ? await query.update({name,price,stock}).eq("id",editingId)
-      : await query.insert([{name,price,stock}]);
+      : await query.insert([{
+    name,
+    price,
+    stock,
+    owner_id: (await supabaseClient.auth.getUser()).data.user.id
+  }]);
     if (result.error) throw result.error;
     cancelEdit();
     await loadProducts();
@@ -410,6 +440,49 @@ message.textContent = error.message;
 } finally {
 forgotPasswordButton.disabled = false;
 }
+});
+  const signupForm = document.getElementById("signupForm");
+
+signupForm.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const email = document.getElementById("signupEmail").value.trim();
+  const password = document.getElementById("signupPassword").value;
+  const message = document.getElementById("signupMessage");
+  const button = document.getElementById("signupButton");
+
+  if (password.length < 8) {
+    message.textContent = "Password must be at least 8 characters.";
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = "Creating your account...";
+
+  try {
+    const { data, error } = await supabaseClient.auth.signUp({
+      email: email,
+      password: password,
+      options: {
+        emailRedirectTo: "https://palerj843-ux.github.io/smartstock-/"
+      }
+    });
+
+    if (error) throw error;
+
+    signupForm.reset();
+
+    if (data.session) {
+      message.textContent = "Account created! You can now use SmartStock.";
+    } else {
+      message.textContent = "Registration successful! Please check your email to verify your account.";
+    }
+
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
 });
   resetForm.addEventListener("submit", async event => {
   event.preventDefault();
