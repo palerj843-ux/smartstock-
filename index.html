@@ -517,68 +517,227 @@ document.getElementById("logoutButton").addEventListener("click", async () => {
 });
 
 async function initialize() {
-if (!window.supabase) {
-showLogin("Supabase library could not load. Check your internet connection.");
-return;
-}
-
-if (!SUPABASE_KEY || SUPABASE_KEY.includes("PASTE_YOUR")) {
-showLogin("Add your existing Supabase publishable key in the code before logging in.");
-return;
-}
-
-try {
-supabaseClient = window.supabase.createClient(
-SUPABASE_URL,
-SUPABASE_KEY
-);
-
-supabaseClient.auth.onAuthStateChange((event, session) => {
-  if (event === "PASSWORD_RECOVERY") {
-    recoveryMode = true;
-    showLogin("Please create your new password.");
-
-    document.getElementById("loginForm").style.display = "none";
-    document.getElementById("forgotPasswordButton").style.display = "none";
-    document.getElementById("forgotPasswordMessage").style.display = "none";
-    document.getElementById("signupSection").style.display = "none";
-    document.getElementById("resetPasswordScreen").style.display = "block";
-
-  } else if (event === "SIGNED_IN" && session && !recoveryMode) {
-    showApp();
-    refreshData();
-
-  } else if (event === "SIGNED_OUT") {
-    dataLoaded = false;
-    products = [];
-    sales = [];
     showLogin();
-  }
-});
-
-const { data, error } = await supabaseClient.auth.getSession();
-
-if (error) throw error;
-
-if (data.session && !recoveryMode) {
-  showApp();
-  await refreshData();
-} else {
-  showLogin();
 }
-
-} catch (error) {
-showLogin("Unable to initialize login: " + error.message);
-}
-}
-
-initialize();
+// Demo Mode: skip Supabase auto-login
+showLogin();
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./service-worker.js")
       .catch(error => console.log("Service worker registration failed:",error));
   });
 }
+// SMARTSTOCK DEMO AUTHENTICATION
+
+const DEMO_ACCOUNTS = [
+    {
+        email: "ownera@smartstock.demo",
+        password: "stock123",
+        name: "Owner A"
+    },
+    {
+        email: "ownerb@smartstock.demo",
+        password: "stock456",
+        name: "Owner B"
+    }
+];
+
+function demoLogin(email, password) {
+    const account = DEMO_ACCOUNTS.find(user =>
+        user.email === email &&
+        user.password === password
+    );
+
+    if (!account) {
+        return {
+            success: false,
+            message: "Invalid email or password."
+        };
+    }
+
+    localStorage.setItem(
+        "smartstock_demo_user",
+        JSON.stringify({
+            email: account.email,
+            name: account.name
+        })
+    );
+
+    return {
+        success: true,
+        user: account
+    };
+}
+
+function demoLogout() {
+    localStorage.removeItem("smartstock_demo_user");
+    location.reload();
+}
+
+function getDemoUser() {
+    const user = localStorage.getItem("smartstock_demo_user");
+    return user ? JSON.parse(user) : null;
+}
+
+function getDemoStorageKey(section) {
+    const user = getDemoUser();
+
+    if (!user) return null;
+
+    return `smartstock_${user.email}_${section}`;
+}
+// SMARTSTOCK DEMO MODE CONNECTION
+
+function saveDemoData() {
+    const key = getDemoStorageKey("data");
+    if (!key) return;
+
+    localStorage.setItem(key, JSON.stringify({
+        products,
+        sales
+    }));
+}
+
+function loadDemoData() {
+    const key = getDemoStorageKey("data");
+    const saved = key ? localStorage.getItem(key) : null;
+
+    if (saved) {
+        const data = JSON.parse(saved);
+        products = data.products || [];
+        sales = data.sales || [];
+    } else {
+        products = [];
+        sales = [];
+    }
+
+    editingId = null;
+    updateDisplay();
+}
+
+function enterDemoApp(account) {
+    document.getElementById("loginScreen").style.display = "none";
+    document.getElementById("appShell").hidden = false;
+
+    document.getElementById("loginForm").reset();
+    document.getElementById("loginMessage").textContent = "";
+
+    document.querySelector(".dashboard-welcome h2").textContent =
+        "Welcome, " + account.name + "!";
+
+    loadDemoData();
+}
+
+// LOGIN
+loginForm.addEventListener("submit", function(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    const email = document.getElementById("loginEmail").value.trim();
+    const password = document.getElementById("loginPassword").value;
+
+    const result = demoLogin(email, password);
+
+    if (!result.success) {
+        loginMessage.textContent = result.message;
+        return;
+    }
+
+    enterDemoApp(result.user);
+}, true);
+
+// PRODUCT MANAGEMENT
+document.getElementById("productForm").addEventListener("submit", function(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    const name = document.getElementById("productName").value.trim();
+    const price = Number(document.getElementById("productPrice").value);
+    const stock = Number(document.getElementById("productStock").value);
+
+    if (!name || price <= 0 || !Number.isInteger(stock) || stock < 0) {
+        alert("Please enter valid product details.");
+        return;
+    }
+
+    if (editingId !== null) {
+        const item = products.find(p => p.id === editingId);
+        if (item) Object.assign(item, {name, price, stock});
+    } else {
+        products.push({
+            id: Date.now(),
+            name,
+            price,
+            stock
+        });
+    }
+
+    cancelEdit();
+    saveDemoData();
+    updateDisplay();
+    alert("Product saved!");
+}, true);
+
+// DELETE PRODUCT
+deleteProduct = async function(id) {
+    if (!confirm("Delete this product?")) return;
+
+    products = products.filter(p => Number(p.id) !== Number(id));
+    saveDemoData();
+    updateDisplay();
+};
+
+// SALES MANAGEMENT
+document.getElementById("salesForm").addEventListener("submit", function(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    const productId = Number(document.getElementById("saleProduct").value);
+    const quantity = Number(document.getElementById("saleQuantity").value);
+
+    const product = products.find(p => Number(p.id) === productId);
+
+    if (!product) {
+        alert("Please select a product.");
+        return;
+    }
+
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+        alert("Enter a valid quantity.");
+        return;
+    }
+
+    if (quantity > product.stock) {
+        alert("Not enough stock!");
+        return;
+    }
+
+    product.stock -= quantity;
+
+    sales.push({
+        id: Date.now(),
+        productName: product.name,
+        quantity,
+        price: product.price,
+        total: product.price * quantity,
+        date: new Date().toISOString()
+    });
+
+    document.getElementById("salesForm").reset();
+
+    saveDemoData();
+    updateDisplay();
+
+    alert("Sale recorded successfully!");
+}, true);
+
+// LOGOUT
+document.getElementById("logoutButton").addEventListener("click", function(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    demoLogout();
+}, true);
 </script>
 </body>
 </html>
